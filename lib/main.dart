@@ -97,11 +97,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (did, _) {
       if (!did) setState(() => _tab = 0);
     }, child: Scaffold(
-      body: Column(children: [
+      body: SafeArea(bottom: false, child: Column(children: [
         Expanded(child: switch (_tab) { 0 => Shelves(shop: s, store: store, open: _open, who: () => _who(s)), 1 => Cards(shop: s, open: _open), _ => Log(shop: s, store: store) }),
         if (trouble != null) _Strip(slip(trouble), 'OK', () => setState(store.heard))
         else if (store.offline) _Strip(store.waiting == 0 ? 'No connection. This is the last we heard.' : store.waiting == 1 ? 'No connection. One thing is waiting to be sent.' : 'No connection. ${store.waiting} things are waiting to be sent.', 'Try now', store.refresh),
-      ]),
+      ])),
       bottomNavigationBar: ColoredBox(color: floor, child: SafeArea(top: false, child: Row(children: [
         for (final (i, t) in ['Shelves', up == 0 ? 'Cards' : 'Cards, $up', 'Who took what'].indexed)
           Expanded(flex: i == 2 ? 4 : 3, child: Semantics(selected: _tab == i, button: true, child: InkWell(onTap: () => setState(() => _tab = i), child: Container(

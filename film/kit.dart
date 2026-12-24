@@ -40,6 +40,7 @@ Future<Store> start(WidgetTester t, {Shop? shop, Size size = const Size(393, 852
   t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: still);
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearAllTestValues);
+  // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({'me': ?me});
   final store = Store(backend ?? Still(shop ?? invented()), await SharedPreferences.getInstance());
   addTearDown(store.dispose);

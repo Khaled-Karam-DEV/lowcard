@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lowcard/data/shop.dart';
-import 'package:lowcard/data/store.dart';
 import 'package:lowcard/main.dart';
 import 'package:lowcard/ui/stack.dart';
 import 'kit.dart';

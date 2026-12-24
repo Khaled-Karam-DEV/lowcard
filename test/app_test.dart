@@ -121,14 +121,15 @@ void main() {
     expect(find.textContaining('still in their stacks'), findsOneWidget);
   });
 
-  final hard = () {
+  Shop hard() {
     final d = demoShop();
     return Shop(name: 'The Very Long Named Bicycle and Tricycle Workshop', people: const ['Edda', 'Maximiliana-Konstantina'], orders: d.orders, acts: d.acts, parts: [
       const Part(id: 'tube', name: 'Extra long presta valve inner tube', size: '700×25 to 700×32', look: 'tube', qty: 12000, low: 3, lot: 5000, supplier: 'The Fenwick and Sons Rubber Company', price: 1234567),
       ...d.parts.skip(1),
       const Part(id: 'odd', name: 'Odd thing', size: '', look: 'no such look', qty: 0, low: 0, lot: 1, supplier: 'X', price: 0),
     ]);
-  };
+  }
+
   for (final (size, text) in const [(Size(320, 568), 1.0), (Size(360, 740), 2.0), (Size(393, 852), 3.0), (Size(844, 390), 1.0), (Size(820, 1180), 1.3), (Size(1280, 800), 1.0)]) {
     testWidgets('nothing spills at ${size.width.toInt()}×${size.height.toInt()}, text ×$text', (t) async {
       await start(t, shop: hard(), size: size, text: text, top: 24);

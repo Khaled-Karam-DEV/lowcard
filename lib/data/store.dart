@@ -126,6 +126,7 @@ class Store extends ChangeNotifier {
       }
       if (changed) _base = await backend.load();
       offline = false;
+      _again?.cancel();
       if (!backend.demo && _base != null) _p.setString('copy', jsonEncode(_base!.toJson()));
     } catch (_) {
       offline = true;
