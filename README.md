@@ -10,6 +10,17 @@
 
 Shops have done this with real cards for decades: put a card in the stack, and whoever takes the box above it sends the order. Lowcard is that card, without the walk to the office.
 
+## At a glance
+
+| | |
+| --- | --- |
+| **For** | A workshop, garage or studio that keeps its own parts |
+| **The problem** | A part runs out because nobody said it was low |
+| **Runs on** | Android. The same code targets iPhone, not built yet |
+| **Built with** | Flutter, Dart, Supabase (PostgreSQL) |
+| **Tested** | 36 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml) |
+| **About** | A personal project, with no client behind it |
+
 ## What's in it
 
 - **Shelves of real-looking boxes.** Each part is a stack you can read from across the room, with its red card where you put it.
@@ -44,7 +55,7 @@ These rules are held by the database itself, not only by the app:
 - stock can't go below nothing, however many people reach for the last box
 - the same take, sent again after a lost answer, counts once
 - a part's card can only be at the supplier once, and comes back once
-- stock changes only by writing down who did what, and that's never edited
+- stock changes only by writing down who did what, and no phone can edit that
 - nobody sees or touches another workshop
 
 ## Tests
