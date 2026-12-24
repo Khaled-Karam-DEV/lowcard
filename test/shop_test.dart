@@ -1,8 +1,11 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lowcard/data/demo.dart';
 import 'package:lowcard/data/shop.dart';
 import 'package:lowcard/data/store.dart';
+import 'package:lowcard/data/supabase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
 /// A shop at the other end of a bad line.
 class Line implements Backend {
@@ -75,6 +78,22 @@ void main() {
   test('a shop survives being written down', () {
     final s = demoShop().after(take('tube'));
     expect(Shop.from(s.toJson()).toJson(), s.toJson());
+  });
+
+  test('only the shop itself can refuse an act; everything else is sent again', () {
+    Why why(Object e) => SupabaseBackend.why(e).why;
+    for (final w in [Why.none, Why.sent, Why.gone, Why.notYours, Why.unknown]) {
+      expect(why(PostgrestException(message: w.name, code: 'P0001')), w);
+    }
+    for (final code in ['PGRST301', 'PGRST303', '42501', '40001', '57014', '429', '503', null]) {
+      expect(why(PostgrestException(message: 'JWT expired', code: code)), Why.offline, reason: '$code');
+    }
+    expect(why(const AuthException('refresh failed')), Why.offline);
+  });
+  test('Android keeps the sign-in out of backups', () {
+    final m = File('android/app/src/main/AndroidManifest.xml').readAsStringSync(), x = File('android/app/src/main/res/xml/no_backup.xml').readAsStringSync();
+    expect(m, allOf(contains('android:allowBackup="false"'), contains('android:dataExtractionRules="@xml/no_backup"')));
+    expect('domain="sharedpref"'.allMatches(x).length, 2);
   });
 
   group('on a bad line', () {

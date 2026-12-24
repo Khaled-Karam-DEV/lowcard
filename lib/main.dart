@@ -93,13 +93,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ]))))));
     }
     final up = s.toSend.length;
-    final trouble = store.trouble;
+    final trouble = went(store);
     return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (did, _) {
       if (!did) setState(() => _tab = 0);
     }, child: Scaffold(
       body: SafeArea(bottom: false, child: Column(children: [
         Expanded(child: switch (_tab) { 0 => Shelves(shop: s, store: store, open: _open, who: () => _who(s)), 1 => Cards(shop: s, open: _open), _ => Log(shop: s, store: store) }),
-        if (trouble != null) _Strip(slip(trouble), 'OK', () => setState(store.heard))
+        if (trouble != null) _Strip(trouble, 'OK', () => setState(store.heard))
         else if (store.offline) _Strip(store.waiting == 0 ? 'No connection. This is the last we heard.' : store.waiting == 1 ? 'No connection. One thing is waiting to be sent.' : 'No connection. ${store.waiting} things are waiting to be sent.', 'Try now', store.refresh),
       ])),
       bottomNavigationBar: ColoredBox(color: floor, child: SafeArea(top: false, child: Row(children: [
@@ -154,7 +154,7 @@ class _JoinState extends State<_Join> {
       await widget.store.backend.join(_code.text.trim());
       await widget.store.refresh();
     } on Refused catch (e) {
-      _bad = e.why == Why.offline ? 'No connection.' : 'That code doesn’t open a workshop.';
+      _bad = e.why == Why.notYours ? 'That code doesn’t open a workshop.' : slip(e.why);
     }
     if (mounted) setState(() => _busy = false);
   }

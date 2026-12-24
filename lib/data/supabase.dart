@@ -28,12 +28,13 @@ class SupabaseBackend implements Backend {
   @override
   Stream<void> get changes => _changes.stream;
 
-  static Refused _why(Object e) {
-    if (e is PostgrestException) {
+  /// Only the shop's own rules can say no, and they say it by name. Anything else, like a sign-in that ran out or a
+  /// server that's busy, is no answer at all, so whatever was being sent is kept and sent again.
+  static Refused why(Object e) {
+    if (e is PostgrestException && e.code == 'P0001') {
       for (final w in Why.values) {
         if (e.message == w.name) return Refused(w);
       }
-      return Refused(e.code == '42501' || e.code == 'PGRST301' || e.code == 'PGRST303' ? Why.notYours : e.code != null && e.code!.startsWith('5') && e.code!.length == 3 ? Why.offline : Why.unknown);
     }
     return const Refused(Why.offline);
   }
@@ -45,7 +46,7 @@ class SupabaseBackend implements Backend {
       final j = await _db.rpc('my_shop').timeout(const Duration(seconds: 12));
       return j == null ? null : Shop.from(j as Map);
     } catch (e) {
-      throw _why(e);
+      throw why(e);
     }
   }
 
@@ -54,17 +55,19 @@ class SupabaseBackend implements Backend {
     try {
       await _db.rpc('act', params: {'a': a.toJson()}).timeout(const Duration(seconds: 12));
     } catch (e) {
-      throw _why(e);
+      throw why(e);
     }
   }
 
   @override
   Future<void> join(String code) async {
+    final Object? no;
     try {
       if (_db.auth.currentSession == null) await _db.auth.signInAnonymously();
-      await _db.rpc('join_shop', params: {'code': code});
+      no = await _db.rpc('join_shop', params: {'code': code}).timeout(const Duration(seconds: 12));
     } catch (e) {
-      throw _why(e);
+      throw why(e);
     }
+    if (no != null) throw Refused(Why.values.asNameMap()[no] ?? Why.unknown);
   }
 }

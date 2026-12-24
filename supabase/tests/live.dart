@@ -1,5 +1,5 @@
 // The app's own store and client against a real Supabase, with four phones.
-//   flutter test supabase/tests/live.dart --dart-define SUPABASE_URL=... --dart-define SUPABASE_PUBLISHABLE_KEY=...
+//   flutter test supabase/tests/live.dart --dart-define SUPABASE_URL=... --dart-define SUPABASE_PUBLISHABLE_KEY=... --dart-define CODE=...
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lowcard/data/shop.dart';
@@ -8,7 +8,7 @@ import 'package:lowcard/data/supabase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const url = String.fromEnvironment('SUPABASE_URL'), key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+const url = String.fromEnvironment('SUPABASE_URL'), key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'), code = String.fromEnvironment('CODE');
 SupabaseBackend phone() => SupabaseBackend(SupabaseClient(url, key, authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit)));
 Matcher refused(Why w) => throwsA(isA<Refused>().having((e) => e.why, 'why', w));
 
@@ -21,7 +21,7 @@ void main() {
     expect(await a.load(), null);
     await expectLater(a.join('not-the-code'), refused(Why.notYours));
     for (final p in phones) {
-      await p.join('tarn-first-code');
+      await p.join(code);
     }
     int qty(Shop? s, String id) => s!.part(id)!.qty;
     final first = await a.load();

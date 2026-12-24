@@ -32,6 +32,7 @@ String slip(Why w) => switch (w) {
   Why.sent => 'That card has already gone.',
   Why.gone => 'That was already dealt with on another phone.',
   Why.notYours => 'This phone isn’t part of the workshop any more.',
+  Why.wait => 'Too many wrong codes. Try again in 15 minutes.',
   Why.offline => 'No connection.',
   Why.unknown => 'That didn’t work. Try once more.',
 };

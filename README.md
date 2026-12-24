@@ -18,14 +18,14 @@ Shops have done this with real cards for decades: put a card in the stack, and w
 | **The problem** | A part runs out because nobody said it was low |
 | **Runs on** | Android. The same code targets iPhone, not built yet |
 | **Built with** | Flutter, Dart, Supabase (PostgreSQL) |
-| **Tested** | 36 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml) |
+| **Tested** | 44 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml) |
 | **About** | A personal project, with no client behind it |
 
 ## What's in it
 
 - **Shelves of real-looking boxes.** Each part is a stack you can read from across the room, with its red card where you put it.
 - **Take one.** Tap the button or swipe the top box away. Two taps are two boxes. Changed your mind? Put it back.
-- **The card comes up.** It already says how many, from whom and for how much. Send it, and the order is copied, ready to paste to the supplier.
+- **The card comes up.** It already says how many, from whom and for how much. Send it, and the order is copied, ready to paste to the supplier. It's only copied once the card has really gone, so two people don't order the same thing.
 - **They're here.** Say how many came. The boxes land on every phone in the workshop.
 - **No signal in the back room.** Keep taking. It's sent when you're back, and never counted twice.
 
@@ -48,7 +48,7 @@ Apply `supabase/migrations` and `supabase/seed.sql` to a Supabase project, turn 
 flutter run --dart-define SUPABASE_URL=... --dart-define SUPABASE_PUBLISHABLE_KEY=...
 ```
 
-The app asks for the workshop's code once. In the seed it's `tarn-first-code`: change it before using it anywhere public.
+The app asks for the workshop's code once. The seed makes a new one each time and shows it in its last line. Keep it somewhere: the database only stores a fingerprint.
 
 These rules are held by the database itself, not only by the app:
 
@@ -57,6 +57,7 @@ These rules are held by the database itself, not only by the app:
 - a part's card can only be at the supplier once, and comes back once
 - stock changes only by writing down who did what, and no phone can edit that
 - nobody sees or touches another workshop
+- after five wrong codes, a phone waits a quarter of an hour
 
 ## Tests
 

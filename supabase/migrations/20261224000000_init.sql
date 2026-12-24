@@ -62,6 +62,7 @@ create table members (
 );
 -- Only a fingerprint of the workshop's code is kept.
 create table codes (hash text primary key, shop_id uuid not null references shops on delete cascade);
+create table tries (user_id uuid primary key references auth.users on delete cascade, n integer not null default 1, since timestamptz not null default now());
 
 -- What an act does to the shelf. This runs for every act, whichever way it was written.
 create function on_the_shelf() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -91,7 +92,7 @@ end $$;
 create trigger written_in_ink before update on acts for each row execute function written_in_ink();
 
 alter table shops enable row level security; alter table people enable row level security; alter table parts enable row level security;
-alter table acts enable row level security; alter table orders enable row level security; alter table members enable row level security; alter table codes enable row level security;
+alter table acts enable row level security; alter table orders enable row level security; alter table members enable row level security; alter table codes enable row level security; alter table tries enable row level security;
 revoke all on all tables in schema public from anon, authenticated;
 grant select on acts to authenticated; -- so phones in the same workshop hear about new ones
 
@@ -132,14 +133,23 @@ create function my_shop() returns jsonb language sql stable security definer set
   from public.shops s where s.id = public.here()
 $$;
 
-create function fingerprint(code text) returns text language sql immutable set search_path = '' as $$ select encode(sha256(convert_to(code, 'UTF8')), 'hex') $$;
-create function join_shop(code text) returns void language plpgsql security definer set search_path = '' as $$
-declare s uuid;
+create function fingerprint(code text) returns text language sql immutable set search_path = '' as $$ select encode(sha256(convert_to(regexp_replace(lower(code), '[^a-z0-9]', '', 'g'), 'UTF8')), 'hex') $$;
+-- Says why not, or nothing when it worked. It doesn't raise, because that would also undo the counting.
+-- Five wrong codes, then a quarter of an hour's wait. A new sign-in starts a new count, so the code itself has to be long.
+create function join_shop(code text) returns text language plpgsql security definer set search_path = '' as $$
+declare s uuid; tried integer;
 begin
   if auth.uid() is null then raise exception 'notYours'; end if;
+  insert into public.tries as t (user_id) values (auth.uid()) on conflict (user_id) do update set
+    n = case when t.since < now() - interval '15 minutes' then 1 else t.n + 1 end,
+    since = case when t.since < now() - interval '15 minutes' then now() else t.since end
+    returning n into tried;
+  if tried > 5 then return 'wait'; end if;
   select shop_id into s from public.codes where hash = public.fingerprint(code);
-  if s is null then raise exception 'notYours'; end if;
+  if s is null then return 'notYours'; end if;
+  delete from public.tries where user_id = auth.uid();
   insert into public.members values (auth.uid(), s) on conflict (user_id) do update set shop_id = excluded.shop_id;
+  return null;
 end $$;
 
 revoke all on all functions in schema public from public, anon, authenticated;

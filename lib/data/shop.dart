@@ -37,7 +37,7 @@ class Act {
   static Act from(Map j) => Act(id: j['id'], kind: Kind.values.byName(j['kind']), part: j['part'], by: j['by'], at: DateTime.parse(j['at']).toLocal(), n: j['n'], of: j['of']);
 }
 
-enum Why { none, sent, gone, notYours, offline, unknown }
+enum Why { none, sent, gone, notYours, wait, offline, unknown }
 
 class Refused implements Exception {
   const Refused(this.why);

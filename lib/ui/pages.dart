@@ -87,6 +87,12 @@ class Shelves extends StatelessWidget {
   ]));
 }
 
+/// What went wrong, and with which part when it isn't the one in front of you.
+String? went(Store s, [String? here]) {
+  final w = s.trouble, p = s.troubled == here ? null : s.shop?.part(s.troubled ?? '');
+  return w == null ? null : p == null ? slip(w) : '${p.name}: ${slip(w)}';
+}
+
 /// One part.
 class PartPage extends StatefulWidget {
   const PartPage({super.key, required this.store, required this.id});
@@ -102,6 +108,7 @@ class _PartPageState extends State<PartPage> {
   int? _came;
 
   bool _do(Act a) {
+    widget.store.heard();
     final why = widget.store.act(a);
     setState(() {
       _note = why == null ? null : slip(why);
@@ -111,6 +118,19 @@ class _PartPageState extends State<PartPage> {
     return why == null;
   }
 
+  /// The order is only copied once the shop has taken the card, or two people could both order.
+  Future<void> _send(Act a) async {
+    if (!_do(a) || await widget.store.answer(a.id) != null || !mounted) return;
+    _copy(a.part, a.n);
+  }
+
+  void _copy(String part, int n) {
+    final s = widget.store.shop, p = s?.part(part);
+    if (s == null || p == null) return;
+    Clipboard.setData(ClipboardData(text: orderText(s, p, n)));
+    setState(() => _note = 'The order is copied. Paste it to ${p.supplier}.');
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: widget.store, builder: (context, _) {
     final shop = widget.store.shop, p = shop?.part(widget.id);
@@ -118,10 +138,13 @@ class _PartPageState extends State<PartPage> {
     final me = widget.store.me ?? shop.people.first, away = shop.away(p.id), up = shop.cardUp(p);
     bool take() => _do(Act(kind: Kind.take, part: p.id, by: me));
     final left = p.qty - p.low;
-    final say = _note ?? (away != null
+    final unsent = away != null && widget.store.isWaiting(away.id);
+    final say = went(widget.store, p.id) ?? _note ?? (unsent
+        ? (widget.store.offline ? 'No connection, so the card hasn’t gone yet. Don’t order until it has.' : 'Sending the card.')
+        : away != null
         ? '${away.by} sent the card to ${p.supplier} ${ago(away.at)}. ${away.qty} to come.'
         : up ? (p.qty == 0 ? 'None left. Send the card now.' : 'The card is on top. Time to order.') : left == 1 ? 'One more, then the red card is on top.' : '${count(left)} more, then the red card is on top.');
-    final undo = _last != null && !shop.wasPutBack(_last!.id);
+    final undo = _last != null && shop.acts.any((a) => a.id == _last!.id) && !shop.wasPutBack(_last!.id);
     final stack = BoxStack(part: p, away: away != null, onTake: take);
     final head = Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Quiet('Shelves', () => Navigator.pop(context)),
@@ -135,7 +158,8 @@ class _PartPageState extends State<PartPage> {
     final foot = Container(color: floor, width: double.infinity, padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + MediaQuery.paddingOf(context).bottom), child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Row(children: [
         Expanded(child: Semantics(liveRegion: true, child: Text(say, style: type(16, line: 1.3)))),
-        if (undo) Padding(padding: const EdgeInsets.only(left: 12), child: Quiet('Put it back', () => _do(Act(kind: Kind.back, part: p.id, by: me, of: _last!.id, n: _last!.n)))),
+        if (undo) Padding(padding: const EdgeInsets.only(left: 12), child: Quiet('Put it back', () => _do(Act(kind: Kind.back, part: p.id, by: me, of: _last!.id, n: _last!.n))))
+        else if (away != null && !unsent && away.by == me && _came == null) Padding(padding: const EdgeInsets.only(left: 12), child: Quiet('Copy the order', () => _copy(p.id, away.qty))),
       ])),
       const SizedBox(height: 10),
       if (_came != null && away != null) ...[
@@ -156,12 +180,7 @@ class _PartPageState extends State<PartPage> {
       ] else if (away != null)
         Row(children: [Expanded(child: Press(label: 'Take one', line: true, onTap: p.qty == 0 ? null : take)), const SizedBox(width: 12), Expanded(child: Press(label: 'They’re here', onTap: () => setState(() => _came = away.qty)))])
       else if (up)
-        Row(children: [Expanded(child: Press(label: 'Take one', line: true, onTap: p.qty == 0 ? null : take)), const SizedBox(width: 12), Expanded(child: Press(label: 'Send the card', color: red, onTap: () {
-          if (_do(Act(kind: Kind.send, part: p.id, by: me, n: p.lot))) {
-            Clipboard.setData(ClipboardData(text: orderText(shop, p, p.lot)));
-            setState(() => _note = 'The order is copied. Paste it to ${p.supplier}.');
-          }
-        }))])
+        Row(children: [Expanded(child: Press(label: 'Take one', line: true, onTap: p.qty == 0 ? null : take)), const SizedBox(width: 12), Expanded(child: Press(label: 'Send the card', color: red, onTap: () => _send(Act(kind: Kind.send, part: p.id, by: me, n: p.lot))))])
       else
         Press(label: 'Take one', onTap: take),
     ]))));

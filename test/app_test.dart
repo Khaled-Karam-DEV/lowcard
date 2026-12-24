@@ -6,7 +6,31 @@ import 'package:lowcard/data/shop.dart';
 import 'package:lowcard/ui/stack.dart';
 import '../film/kit.dart';
 
+/// A shop on a line that can drop, where others are busy too.
+class Far extends Still {
+  Far(super.s);
+  bool down = false, locked = false;
+  Why? no;
+  @override
+  bool get demo => false;
+  @override
+  Future<Shop?> load() async => down ? throw const Refused(Why.offline) : locked ? null : s;
+  @override
+  Future<void> send(Act a) async => down ? throw const Refused(Why.offline) : await super.send(a);
+  @override
+  Future<void> join(String code) async => throw Refused(no!);
+}
+
 void main() {
+  String? copied;
+  void clipboard(WidgetTester t) {
+    copied = null;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') copied = (c.arguments as Map)['text'];
+      return null;
+    });
+  }
+
   Future<void> open(WidgetTester t, String id) async {
     await t.ensureVisible(find.byKey(ValueKey('slot-$id')));
     await t.pump();
@@ -21,11 +45,7 @@ void main() {
     expect((s.me, find.text('Tarn Cycles').evaluate().length), ('Milo', 1));
   });
   testWidgets('from a full stack to an order and back', (t) async {
-    String? copied;
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
-      if (c.method == 'Clipboard.setData') copied = (c.arguments as Map)['text'];
-      return null;
-    });
+    clipboard(t);
     final s = await start(t);
     await open(t, 'tube');
     expect(find.text('Send the card'), findsNothing);
@@ -46,6 +66,56 @@ void main() {
     await settle(t, 2500);
     expect((s.shop!.part('tube')!.qty, s.shop!.orders.first.came), (12, 9));
     expect(t.takeException(), null);
+  });
+  testWidgets('no signal: the order is copied only when the card has gone', (t) async {
+    clipboard(t);
+    final far = Far(demoShop());
+    await start(t, backend: far);
+    await open(t, 'sealant');
+    far.down = true;
+    await t.tap(find.text('Send the card'));
+    await settle(t);
+    expect((copied, find.textContaining('Don’t order until it has').evaluate().length, find.text('Copy the order').evaluate().length), (null, 1, 0));
+    far.down = false;
+    await settle(t, 6000);
+    expect(copied, startsWith('Order from Tarn Cycles\n6 × Sealant'));
+    copied = null;
+    await t.tap(find.text('Copy the order'));
+    await settle(t);
+    expect(copied, isNotNull);
+  });
+  testWidgets('someone else sent the card first: nothing is copied, and the page says so', (t) async {
+    clipboard(t);
+    final far = Far(demoShop());
+    await start(t, backend: far);
+    await open(t, 'sealant');
+    far.s = far.s.after(Act(kind: Kind.send, part: 'sealant', by: 'Milo', n: 6));
+    await t.tap(find.text('Send the card'));
+    await settle(t);
+    expect((copied, find.text('That card has already gone.').evaluate().length, find.text('Copy the order').evaluate().length), (null, 1, 0));
+  });
+  testWidgets('a take that was refused can’t be put back', (t) async {
+    final far = Far(demoShop());
+    await start(t, backend: far);
+    await open(t, 'pads');
+    far.s = far.s.after(Act(kind: Kind.take, part: 'pads', by: 'Milo', n: 4));
+    await t.tap(find.text('Take one'));
+    await settle(t);
+    expect(find.text('Someone took the last one first.'), findsOneWidget);
+    expect(find.text('Put it back'), findsNothing);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('Brake pads: Someone took the last one first.'), findsOneWidget);
+  });
+  testWidgets('a wrong code and too many of them read differently', (t) async {
+    final far = Far(demoShop())..locked = true;
+    await start(t, backend: far);
+    for (final (w, says) in [(Why.notYours, 'That code doesn’t open a workshop.'), (Why.wait, 'Too many wrong codes. Try again in 15 minutes.')]) {
+      far.no = w;
+      await t.tap(find.text('Open the shelves'));
+      await settle(t, 200);
+      expect(find.text(says), findsOneWidget);
+    }
   });
   testWidgets('a double tap on Send sends one card', (t) async {
     final s = await start(t);
@@ -143,6 +213,7 @@ void main() {
         if (const bool.fromEnvironment('shots')) await save(t, '../lowcard-studio/hard/${size.width.toInt()}-$id.png');
         if (id == 'cable') {
           await t.ensureVisible(find.text('They’re here'));
+          await t.pump();
           await t.tap(find.text('They’re here'));
           await settle(t, 200);
           expect(t.takeException(), null, reason: 'counting');

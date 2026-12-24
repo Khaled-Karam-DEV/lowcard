@@ -60,9 +60,17 @@ class Store extends ChangeNotifier {
   Shop? _base;
   final List<Act> _waiting = [];
   Why? trouble;
+  String? troubled; // the part it was about
   bool offline = false, loaded = false;
   bool _busy = false;
   String? me;
+
+  /// This phone did it, but the shop hasn't said yes yet.
+  bool isWaiting(String act) => !backend.demo && _waiting.any((a) => a.id == act);
+  final _hopes = <String, Completer<Why?>>{};
+
+  /// What the shop says to an act that's just been done: nothing if it's fine, or why not. Comes when it comes.
+  Future<Why?> answer(String act) => (_hopes[act] ??= Completer()).future;
 
   int get waiting => backend.demo ? 0 : _waiting.length;
   Shop? get shop {
@@ -113,16 +121,19 @@ class Store extends ChangeNotifier {
     try {
       while (_waiting.isNotEmpty) {
         final a = _waiting.first;
+        Why? no;
         try {
           await backend.send(a);
           _base = _base == null ? null : _settle(_base!, a);
         } on Refused catch (e) {
           if (e.why == Why.offline) rethrow;
-          trouble = e.why;
+          no = trouble = e.why;
+          troubled = a.part;
           changed = true;
         }
         _waiting.removeAt(0);
         _keep();
+        _hopes.remove(a.id)?.complete(no);
       }
       if (changed) _base = await backend.load();
       offline = false;
