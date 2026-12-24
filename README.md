@@ -18,7 +18,7 @@ Shops have done this with real cards for decades: put a card in the stack, and w
 | **The problem** | A part runs out because nobody said it was low |
 | **Runs on** | Android. The same code targets iPhone, not built yet |
 | **Built with** | Flutter, Dart, Supabase (PostgreSQL) |
-| **Tested** | 44 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml) |
+| **Tested** | 47 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/lowcard/actions/workflows/ci.yml) |
 | **About** | A personal project, with no client behind it |
 
 ## What's in it
