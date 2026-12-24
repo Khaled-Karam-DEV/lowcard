@@ -163,7 +163,11 @@ class Store extends ChangeNotifier {
     }
   }
 
-  void heard() => trouble = null;
+  void heard([String? part]) {
+    if (part != null && troubled != part) return;
+    trouble = null;
+    troubled = null;
+  }
 
   Future<void> startAgain() async {
     final b = backend;

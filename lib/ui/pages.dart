@@ -108,7 +108,7 @@ class _PartPageState extends State<PartPage> {
   int? _came;
 
   bool _do(Act a) {
-    widget.store.heard();
+    widget.store.heard(a.part);
     final why = widget.store.act(a);
     setState(() {
       _note = why == null ? null : slip(why);

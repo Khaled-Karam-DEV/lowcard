@@ -107,6 +107,22 @@ void main() {
     await settle(t);
     expect(find.text('Brake pads: Someone took the last one first.'), findsOneWidget);
   });
+  testWidgets('doing something on another part keeps the refusal visible', (t) async {
+    final far = Far(demoShop());
+    await start(t, backend: far);
+    await open(t, 'pads');
+    far.s = far.s.after(Act(kind: Kind.take, part: 'pads', by: 'Milo', n: 4));
+    await t.tap(find.text('Take one'));
+    await settle(t);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    await t.drag(find.byType(ListView), const Offset(0, 400));
+    await settle(t);
+    await open(t, 'tube');
+    await t.tap(find.text('Take one'));
+    await settle(t);
+    expect(find.text('Brake pads: Someone took the last one first.'), findsOneWidget);
+  });
   testWidgets('a wrong code and too many of them read differently', (t) async {
     final far = Far(demoShop())..locked = true;
     await start(t, backend: far);
