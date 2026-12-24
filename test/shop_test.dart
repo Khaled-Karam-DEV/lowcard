@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lowcard/data/demo.dart';
@@ -11,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, Post
 class Line implements Backend {
   Shop s = demoShop();
   bool down = false, losesAnswer = false;
+  Object? Function(Act)? fail;
   int asked = 0;
   @override
   bool get demo => false;
@@ -22,6 +24,8 @@ class Line implements Backend {
   Future<void> send(Act a) async {
     asked++;
     if (down) throw const Refused(Why.offline);
+    final e = fail?.call(a);
+    if (e != null) throw SupabaseBackend.why(e);
     s = s.after(a);
     if (losesAnswer) {
       losesAnswer = false;
@@ -80,14 +84,19 @@ void main() {
     expect(Shop.from(s.toJson()).toJson(), s.toJson());
   });
 
-  test('only the shop itself can refuse an act; everything else is sent again', () {
+  test('only the shop itself or bad data can refuse an act; everything else is sent again', () {
     Why why(Object e) => SupabaseBackend.why(e).why;
-    for (final w in [Why.none, Why.sent, Why.gone, Why.notYours, Why.unknown]) {
+    for (final w in [Why.none, Why.sent, Why.gone, Why.notYours, Why.wait, Why.unknown]) {
       expect(why(PostgrestException(message: w.name, code: 'P0001')), w);
     }
-    for (final code in ['PGRST301', 'PGRST303', '42501', '40001', '57014', '429', '503', null]) {
+    expect(why(const PostgrestException(message: 'something else', code: 'P0001')), Why.unknown);
+    for (final code in ['22P02', '22003', '22007', '23502', '23503', '23514']) {
+      expect(why(PostgrestException(message: 'bad data', code: code)), Why.unknown, reason: code);
+    }
+    for (final code in ['42501', 'PGRST301', 'PGRST303', '40001', '57014', '429', '503', '99999', null]) {
       expect(why(PostgrestException(message: 'JWT expired', code: code)), Why.offline, reason: '$code');
     }
+    expect(why(TimeoutException('slow')), Why.offline);
     expect(why(const AuthException('refresh failed')), Why.offline);
   });
   test('Android keeps the sign-in out of backups', () {
@@ -148,6 +157,35 @@ void main() {
       await pumpEventQueue();
       expect(got.where((w) => w == null).length, 9);
       expect((got.last, line.s.part('spoke')!.qty), (Why.none, 0));
+    });
+    test('a bad act is dropped with a message, and the good act behind it is sent', () async {
+      final bad = take('tube'), good = take('chain');
+      final ans = store.answer(bad.id);
+      line.fail = (a) => a.id == bad.id ? const PostgrestException(message: 'invalid input', code: '22P02') : null;
+      store.act(bad);
+      store.act(good);
+      await pumpEventQueue();
+      expect(await ans, Why.unknown);
+      expect((store.trouble, store.troubled, store.waiting), (Why.unknown, 'tube', 0));
+      expect((line.s.part('tube')!.qty, line.s.part('chain')!.qty), (7, 5));
+    });
+    test('42501, PGRST301, timeout and 5xx keep the act in the queue', () async {
+      for (final err in <Object>[
+        const PostgrestException(message: 'denied', code: '42501'),
+        const PostgrestException(message: 'expired', code: 'PGRST301'),
+        TimeoutException('slow'),
+        const PostgrestException(message: 'busy', code: '503'),
+      ]) {
+        final a = take('spoke');
+        final before = line.s.part('spoke')!.qty;
+        line.fail = (_) => err;
+        store.act(a);
+        await pumpEventQueue();
+        expect((store.waiting, store.offline, line.s.part('spoke')!.qty), (1, true, before), reason: '$err');
+        line.fail = null;
+        await store.refresh();
+        expect((store.waiting, store.offline, line.s.part('spoke')!.qty), (0, false, before - 1), reason: '$err');
+      }
     });
   });
 }

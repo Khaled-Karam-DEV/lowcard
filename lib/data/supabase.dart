@@ -28,12 +28,19 @@ class SupabaseBackend implements Backend {
   @override
   Stream<void> get changes => _changes.stream;
 
-  /// Only the shop's own rules can say no, and they say it by name. Anything else, like a sign-in that ran out or a
-  /// server that's busy, is no answer at all, so whatever was being sent is kept and sent again.
+  /// Only the shop's own rules (P0001) or bad data (22xxx, 23502, 23503, 23514) can refuse an act. Anything else,
+  /// like a sign-in that ran out (including 42501) or a server that's busy, is no answer at all, so the act is kept.
   static Refused why(Object e) {
-    if (e is PostgrestException && e.code == 'P0001') {
-      for (final w in Why.values) {
-        if (e.message == w.name) return Refused(w);
+    if (e is PostgrestException) {
+      if (e.code == 'P0001') {
+        for (final w in Why.values) {
+          if (e.message == w.name) return Refused(w);
+        }
+        return const Refused(Why.unknown);
+      }
+      final c = e.code;
+      if (c != null && (c.startsWith('22') || c == '23502' || c == '23503' || c == '23514')) {
+        return const Refused(Why.unknown);
       }
     }
     return const Refused(Why.offline);
